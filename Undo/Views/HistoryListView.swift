@@ -126,7 +126,9 @@ private struct HistoryRowView: View {
 
             Text(Formatting.currency(item.amount, code: item.currencyCode))
                 .font(.headline)
-                .foregroundStyle(item.status == .expired ? .red.opacity(0.7) : .primary)
+                // Both branches must be Color: .primary alone is a
+                // HierarchicalShapeStyle, which can't ternary with Color.
+                .foregroundStyle(item.status == .expired ? Color.red.opacity(0.7) : Color.primary)
         }
         .contentShape(Rectangle())
     }

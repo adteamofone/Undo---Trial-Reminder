@@ -219,7 +219,9 @@ struct UpgradeView: View {
                     .font(.headline)
                     .foregroundStyle(.primary)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? .blue : .secondary)
+                    // Both branches must be Color: .secondary alone is a
+                    // HierarchicalShapeStyle, which can't ternary with Color.
+                    .foregroundStyle(isSelected ? Color.blue : Color.secondary)
             }
             .padding()
             .background(Color(.secondarySystemBackground))
