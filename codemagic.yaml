@@ -1,0 +1,96 @@
+workflows:
+  undo-testflight:
+    name: Undo → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      vars:
+        BUNDLE_ID: com.undo.app
+        XCODE_SCHEME: Undo
+        # ── Set these as ENCRYPTED variables in the Codemagic UI ──
+        # (the "human touch" step — see README.md)
+        # APP_STORE_CONNECT_ISSUER_ID
+        # APP_STORE_CONNECT_KEY_IDENTIFIER
+        # APP_STORE_CONNECT_PRIVATE_KEY      (contents of the .p8 file)
+        # CERTIFICATE_PRIVATE_KEY            (password for the code-signing keychain)
+      xcode: latest
+      cocoapods: default
+    # No push trigger on purpose: this workflow cannot succeed until
+    # Apple Developer enrollment + the 4 encrypted env vars exist, so
+    # auto-triggering it would just burn macOS minutes on a guaranteed
+    # red build next to every compile-check. Run it manually from the
+    # Codemagic UI once enrollment is done; re-add a push trigger then
+    # if wanted. (compile-check below keeps its push trigger.)
+    scripts:
+      - name: Install xcodegen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+      - name: Set up keychain for code signing
+        script: |
+          keychain initialize
+      - name: Fetch signing files from App Store Connect
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+      - name: Apply signing profiles to project
+        script: |
+          xcode-project use-profiles
+      - name: Run unit tests
+        script: |
+          xcodebuild test -scheme Undo -destination 'platform=iOS Simulator,name=iPhone 16'
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project "Undo.xcodeproj" \
+            --scheme "$XCODE_SCHEME"
+      - name: Publish to TestFlight
+        script: |
+          IPA_PATH=$(find "$CM_BUILD_DIR" -name "*.ipa" | head -n 1)
+          echo "Uploading $IPA_PATH"
+          app-store-connect publish --path "$IPA_PATH"
+    artifacts:
+      - build/ios/ipa/*.ipa
+
+  # ────────────────────────────────────────────────────────────────
+  # Unsigned compile check — NO Apple Developer account needed.
+  # Builds the app scheme for the iOS Simulator with code signing
+  # disabled, so every Swift file in the app target gets compiled.
+  # No certificates, no provisioning profiles, no env vars. A
+  # compile error anywhere fails the build; that's the whole point.
+  # This answers "does the code compile?" before the $99 enrollment
+  # — it does NOT produce anything installable (no device build,
+  # no TestFlight).
+  # ────────────────────────────────────────────────────────────────
+  compile-check:
+    name: Compile check (unsigned, no Developer account)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      vars:
+        XCODE_SCHEME: Undo
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Install xcodegen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+      - name: Build for iOS Simulator (signing disabled)
+        script: |
+          set -o pipefail
+          xcodebuild build \
+            -project "Undo.xcodeproj" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
