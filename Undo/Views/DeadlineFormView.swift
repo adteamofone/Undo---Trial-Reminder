@@ -219,7 +219,7 @@ struct DeadlineFormView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .tint(matchedPreset?.name == preset.name ? .accentColor : .secondary)
+                    .tint(matchedPreset?.name == preset.name ? Color.accentColor : Color.secondary)
                 }
             }
             .padding(.vertical, 2)
@@ -242,7 +242,7 @@ struct DeadlineFormView: View {
                     Button("\(days) days") { windowDays = days }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .tint(windowDays == days ? .accentColor : .secondary)
+                        .tint(windowDays == days ? Color.accentColor : Color.secondary)
                 }
             }
             .padding(.vertical, 2)
